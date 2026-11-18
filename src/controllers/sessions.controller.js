@@ -6,19 +6,32 @@ export class SessionsController {
   }
 
   registerUser = async (req, res) => {
-    try {
-      const user = await this.#sessionsService.registerUser(req.body)
-      return res.status(201).json({
-        status: "success",
-        payload: user,
+    // try {
+    //   const user = await this.#sessionsService.registerUser(req.body)
+    //   return res.status(201).json({
+    //     status: "success",
+    //     payload: user,
+    //   })
+    // } catch (error) {
+    //   const statusCode = error.statusCode || 500
+    //   return res.status(statusCode).json({
+    //     status: "error",
+    //     message: error.message,
+    //   })
+    // }
+
+      res.status(201).json({
+          status: 'success',
+          message: "Usuario registrado correctamente",
+          payload: {
+              id: req.user._id,
+              first_name: req.user.first_name,
+              last_name: req.user.last_name,
+              email: req.user.email,
+              role: req.user.role
+          }
       })
-    } catch (error) {
-      const statusCode = error.statusCode || 500
-      return res.status(statusCode).json({
-        status: "error",
-        message: error.message,
-      })
-    }
+
   }
 
   loginUser = async (req, res) => {
