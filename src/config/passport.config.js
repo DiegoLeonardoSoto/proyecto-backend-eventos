@@ -6,7 +6,7 @@ import { Strategy as JwtStrategy } from "passport-jwt";
 import bcrypt from 'bcrypt'
 import { UserModel } from "../models/user.model.js";
 import { config } from "dotenv";
-import { createHash } from "../utils/hash.js";
+import { createHash, isValidPassword } from "../utils/hash.js";
 
 passport.use(
     'register',
@@ -57,5 +57,40 @@ passport.use(
       }
 
     }
+    )
+)
+
+passport.use(
+    'login',
+    new LocalStrategy(
+        {
+          usernameField: 'email'
+        },
+        async (email, password, done) => {
+            try {
+              const normalizedEmail = email.toLowerCase().trim()
+              const userExits = await UserModel.findOne({ email: normalizedEmail })
+
+                if (!userExits) {
+                    return done(null, false, {
+                        message: 'Credencíales inválidas',
+                        status: 401
+                })
+                }
+
+                const validPassword = await isValidPassword(password, userExits.password)
+
+                if (!validPassword) {
+                    return done(null, false, {
+                        message: 'Credencíales inválidas',
+                        status: 401
+                    })
+                }
+
+              return done(null,userExits)
+            } catch (error) {
+              done(error)
+          }
+        }
     )
 )

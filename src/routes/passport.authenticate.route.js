@@ -42,4 +42,15 @@ router.post(
     sessionsController.registerUser
 )
 
+router.post(
+    '/login'
+    ,
+    passport.authenticate('login', {
+      session:false
+    })
+   ,
+    sessionsController.loginUser
+)
+
+
 export default router

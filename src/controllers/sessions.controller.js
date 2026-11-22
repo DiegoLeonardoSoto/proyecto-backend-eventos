@@ -1,3 +1,5 @@
+import { generateToken } from "../utils/jwt.js"
+
 export class SessionsController {
   #sessionsService
 
@@ -35,29 +37,50 @@ export class SessionsController {
   }
 
   loginUser = async (req, res) => {
-      try {
-            const token = await this.#sessionsService.loginUser(req.body)
+      // try {
+      //       const token = await this.#sessionsService.loginUser(req.body)
 
-            return res
-                .cookie('currentUser', token, {
-                    httpOnly: true,
-                    maxAge: 60 * 60 * 1000,
-                    sameSite: 'lax',
-                    secure: process.env.NODE_ENV === 'production'
-                })
-                .status(200)
-                .json({
-                status: "success",
-                message: "Login correcto",
-            })
+      //       return res
+      //           .cookie('currentUser', token, {
+      //               httpOnly: true,
+      //               maxAge: 60 * 60 * 1000,
+      //               sameSite: 'lax',
+      //               secure: process.env.NODE_ENV === 'production'
+      //           })
+      //           .status(200)
+      //           .json({
+      //           status: "success",
+      //           message: "Login correcto",
+      //       })
 
-        } catch (error) {
-            const statusCode = error.statusCode || 500
-            return res.status(statusCode).json({
-                status: "error",
-                message: error.message
-            })
+      //   } catch (error) {
+      //       const statusCode = error.statusCode || 500
+      //       return res.status(statusCode).json({
+      //           status: "error",
+      //           message: error.message
+      //       })
+      // }
+
+      const tokenUser = {
+        id: req.user._id,
+        email: req.user.email,
+        role: req.user.role
       }
+
+      const token = generateToken(tokenUser)
+
+      res.cookie('currentUser', token, {
+          httpOnly: true,
+          maxAge: 60 * 60 * 1000,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production'
+      })
+
+      res.status(200).json({
+          status: 'success',
+          message: 'Login correcto'
+      })
+
   }
 
   current = async (req, res) => {
