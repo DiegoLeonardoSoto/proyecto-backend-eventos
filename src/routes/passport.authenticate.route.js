@@ -52,5 +52,12 @@ router.post(
     sessionsController.loginUser
 )
 
+router.get(
+    '/current',
+    passport.authenticate('current', {
+        session: false
+    }),
+    sessionsController.current
+)
 
 export default router

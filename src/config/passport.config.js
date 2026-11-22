@@ -7,6 +7,7 @@ import bcrypt from 'bcrypt'
 import { UserModel } from "../models/user.model.js";
 import { config } from "dotenv";
 import { createHash, isValidPassword } from "../utils/hash.js";
+import { cookieExtractor } from "../utils/cookieExtractor.js";
 
 passport.use(
     'register',
@@ -92,5 +93,29 @@ passport.use(
               done(error)
           }
         }
+    )
+)
+
+passport.use(
+    'current',
+    new JwtStrategy({
+        jwtFromRequest: cookieExtractor,
+        secretOrKey: process.env.JWT_SECRET
+    },
+        async (jwtPayload, done) => {
+            try {
+                const user = await UserModel.findById(jwtPayload.id)
+
+                if (!user) {
+                    return done(null, false, {
+                        message:'Usuario no encontrado'
+                    })
+                }
+
+                return done(null,user)
+          } catch (error) {
+            done(error)
+          }
+    }
     )
 )

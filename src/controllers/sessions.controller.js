@@ -1,3 +1,4 @@
+import { CurrentUserDTO } from "../dto/CurrentUserDTO.js"
 import { generateToken } from "../utils/jwt.js"
 
 export class SessionsController {
@@ -83,8 +84,12 @@ export class SessionsController {
 
   }
 
-  current = async (req, res) => {
-    res.status(200).json({status:'success', payload:req.user})
+    current = async (req, res) => {
+      const userDTO = new CurrentUserDTO(req.user)
+      res.status(200).json({
+          status: 'success',
+          payload: userDTO
+      })
   }
 
   logoutUser = async (req, res) => {
