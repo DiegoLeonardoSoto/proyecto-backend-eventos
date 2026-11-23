@@ -3,14 +3,24 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Strategy as JwtStrategy } from "passport-jwt";
 
-import bcrypt from 'bcrypt'
 import { UserModel } from "../models/user.model.js";
-import { config } from "dotenv";
 import { createHash, isValidPassword } from "../utils/hash.js";
 import { cookieExtractor } from "../utils/cookieExtractor.js";
+import { env } from "./env.config.js";
 
-passport.use(
-    'register',
+/**
+¿Por qué no se valida el body dentro de las estrategias?
+
+Passport comprueba que existan email y password antes de ejecutar la estrategia.
+Si falta alguno, devuelve un 401 con: { status: 'error', message: 'Missing credentials' }
+y la estrategia ni siquiera llega a ejecutarse.
+Por eso, la validación con Zod se hace antes de llegar a Passport.
+De esta forma, la estrategia solo se encarga de la lógica de negocio.
+Zod → valida los datos del request.
+Passport → se encarga de la autenticación y el registro.
+*/
+
+passport.use('register',
     new LocalStrategy({
         usernameField: 'email',
         passReqToCallback: true
@@ -20,24 +30,9 @@ passport.use(
       try {
           const { first_name, last_name } = req.body
 
-          // IMPORTANTE: esta condicion puede no complirse si faltan password o email
-          //
-          // Por defecto, passport-local comprueba que existan los campos email y password antes de ejecutar el callback.
-          // Si falta alguno de esos dos campos, Passport rechaza la solicitud directamente y devuelve un error 401 con
-          // {"status": "error", "message": "Missing credentials"}
-          //
-          //SOLUCION: un middleware previo para validar campos
-          //
-          //NOTA: si faltan first_name o last_name si entra en la condicion
-          //
-          // if (!first_name || !last_name || !email || !password) {
-          //     return done(null, false, {message:'Todos los campos son obligatorios', status: 400})
-          // }
+          const userExists = await UserModel.findOne({ email })
 
-          const normalizedEmail = email.toLowerCase().trim()
-          const userExits = await UserModel.findOne({ email: normalizedEmail })
-
-          if (userExits) {
+          if (userExists) {
               return done(null, false, {message: 'Ya existe un usuario registrado con ese mail', status:409})
           }
 
@@ -46,7 +41,7 @@ passport.use(
           const newUser = await UserModel.create({
               first_name,
               last_name,
-              email: normalizedEmail,
+              email,
               password: hashedPassword,
               role: 'user'
           })
@@ -61,34 +56,32 @@ passport.use(
     )
 )
 
-passport.use(
-    'login',
+passport.use('login',
     new LocalStrategy(
         {
           usernameField: 'email'
         },
         async (email, password, done) => {
             try {
-              const normalizedEmail = email.toLowerCase().trim()
-              const userExits = await UserModel.findOne({ email: normalizedEmail })
+              const userExists = await UserModel.findOne({ email })
 
-                if (!userExits) {
+                if (!userExists) {
                     return done(null, false, {
-                        message: 'Credencíales inválidas',
+                        message: 'Credenciales inválidas',
                         status: 401
                 })
                 }
 
-                const validPassword = await isValidPassword(password, userExits.password)
+                const validPassword = await isValidPassword(password, userExists.password)
 
                 if (!validPassword) {
                     return done(null, false, {
-                        message: 'Credencíales inválidas',
+                        message: 'Credenciales inválidas',
                         status: 401
                     })
                 }
 
-              return done(null,userExits)
+              return done(null,userExists)
             } catch (error) {
               done(error)
           }
@@ -96,11 +89,10 @@ passport.use(
     )
 )
 
-passport.use(
-    'current',
+passport.use('current',
     new JwtStrategy({
         jwtFromRequest: cookieExtractor,
-        secretOrKey: process.env.JWT_SECRET
+        secretOrKey: env.JWT_SECRET
     },
         async (jwtPayload, done) => {
             try {
