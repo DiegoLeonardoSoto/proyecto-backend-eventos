@@ -9,7 +9,9 @@ export class UsersMongoDAO {
     return UserModel.findOne(filter)
   }
 
-  async exists(filter) {
-    return UserModel.exists(filter)
+  async findById(id) {
+    return UserModel.findById(id)
   }
+
+
 }

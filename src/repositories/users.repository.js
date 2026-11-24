@@ -9,11 +9,11 @@ export class UsersRepository {
     return this.#dao.create(user)
   }
 
-  findUserByEmail(email) {
+  findUserByEmail({email}) {
     return this.#dao.findOne({ email })
   }
 
-  userExistsByEmail(email) {
-    return this.#dao.exists({ email })
+  findUserById(id) {
+    return this.#dao.findById(id)
   }
 }

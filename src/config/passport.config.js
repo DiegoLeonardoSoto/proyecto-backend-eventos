@@ -3,7 +3,7 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Strategy as JwtStrategy } from "passport-jwt";
 
-import { UserModel } from "../models/user.model.js";
+import { userService }  from '../dependencies/user.dependency.js'
 import { createHash, isValidPassword } from "../utils/hash.js";
 import { cookieExtractor } from "../utils/cookieExtractor.js";
 import { env } from "./env.config.js";
@@ -30,7 +30,7 @@ passport.use('register',
       try {
           const { first_name, last_name } = req.body
 
-          const userExists = await UserModel.findOne({ email })
+          const userExists = await userService.findUserByEmail(email)
 
           if (userExists) {
               return done(null, false, {message: 'Ya existe un usuario registrado con ese mail', status:409})
@@ -38,7 +38,7 @@ passport.use('register',
 
           const hashedPassword = await createHash(password)
 
-          const newUser = await UserModel.create({
+          const newUser = await userService.registerUser({
               first_name,
               last_name,
               email,
@@ -63,16 +63,16 @@ passport.use('login',
         },
         async (email, password, done) => {
             try {
-              const userExists = await UserModel.findOne({ email })
+              const user = await userService.findUserByEmail(email)
 
-                if (!userExists) {
+                if (!user) {
                     return done(null, false, {
                         message: 'Credenciales inválidas',
                         status: 401
-                })
+                    })
                 }
 
-                const validPassword = await isValidPassword(password, userExists.password)
+                const validPassword = await isValidPassword(password, user.password)
 
                 if (!validPassword) {
                     return done(null, false, {
@@ -81,7 +81,7 @@ passport.use('login',
                     })
                 }
 
-              return done(null,userExists)
+              return done(null, user)
             } catch (error) {
               done(error)
           }
@@ -96,7 +96,7 @@ passport.use('current',
     },
         async (jwtPayload, done) => {
             try {
-                const user = await UserModel.findById(jwtPayload.id)
+                const user = await userService.findUserById(jwtPayload.id)
 
                 if (!user) {
                     return done(null, false, {
