@@ -1,67 +1,19 @@
+import { env } from "../config/env.config.js"
 import { CurrentUserDTO } from "../dto/CurrentUserDTO.js"
+import { UserDTO } from "../dto/UserDTO.js"
 import { generateToken } from "../utils/jwt.js"
 
-export class SessionsController {
-  #sessionsService
-
-  constructor(sessionsService) {
-    this.#sessionsService = sessionsService
-  }
-
-  registerUser = async (req, res) => {
-    // try {
-    //   const user = await this.#sessionsService.registerUser(req.body)
-    //   return res.status(201).json({
-    //     status: "success",
-    //     payload: user,
-    //   })
-    // } catch (error) {
-    //   const statusCode = error.statusCode || 500
-    //   return res.status(statusCode).json({
-    //     status: "error",
-    //     message: error.message,
-    //   })
-    // }
-
+export const registerUser = async (req, res) => {
+      const user = new UserDTO(req.user)
       res.status(201).json({
           status: 'success',
           message: "Usuario registrado correctamente",
-          payload: {
-              id: req.user._id,
-              first_name: req.user.first_name,
-              last_name: req.user.last_name,
-              email: req.user.email,
-              role: req.user.role
-          }
+          payload: user
       })
 
   }
 
-  loginUser = async (req, res) => {
-      // try {
-      //       const token = await this.#sessionsService.loginUser(req.body)
-
-      //       return res
-      //           .cookie('currentUser', token, {
-      //               httpOnly: true,
-      //               maxAge: 60 * 60 * 1000,
-      //               sameSite: 'lax',
-      //               secure: process.env.NODE_ENV === 'production'
-      //           })
-      //           .status(200)
-      //           .json({
-      //           status: "success",
-      //           message: "Login correcto",
-      //       })
-
-      //   } catch (error) {
-      //       const statusCode = error.statusCode || 500
-      //       return res.status(statusCode).json({
-      //           status: "error",
-      //           message: error.message
-      //       })
-      // }
-
+export const loginUser = async (req, res) => {
       const tokenUser = {
         id: req.user._id,
         email: req.user.email,
@@ -74,7 +26,7 @@ export class SessionsController {
           httpOnly: true,
           maxAge: 60 * 60 * 1000,
           sameSite: 'lax',
-          secure: process.env.NODE_ENV === 'production'
+          secure: env.NODE_ENV === 'production'
       })
 
       res.status(200).json({
@@ -84,7 +36,7 @@ export class SessionsController {
 
   }
 
-    current = async (req, res) => {
+export const current = async (req, res) => {
       const userDTO = new CurrentUserDTO(req.user)
       res.status(200).json({
           status: 'success',
@@ -92,11 +44,10 @@ export class SessionsController {
       })
   }
 
-  logoutUser = async (req, res) => {
+export const logoutUser = async (_, res) => {
       res.clearCookie('currentUser')
       res.status(200).json({
           status: 'success',
           message: 'Sesión cerrada'
       })
-  }
 }
