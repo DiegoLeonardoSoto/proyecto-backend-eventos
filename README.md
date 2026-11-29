@@ -6,6 +6,8 @@ Plataforma para la gestión de conferencias y charlas de tecnología. Permite cr
 
 - **Node.js** + **Express 5**
 - **MongoDB** con **Mongoose**
+- **Passport.js** (`passport-local` y `passport-jwt`) para las estrategias de autenticación
+- **Zod** para la validación de los datos de entrada
 - **bcrypt** para el hash de contraseñas
 - **jsonwebtoken** para firmar y verificar JWT
 - **cookie-parser** para leer la cookie de sesión
@@ -68,7 +70,8 @@ src/
 ├── server.js                     # Inicia el servidor
 ├── config/                       # Configuración de la app y la BD
 │   ├── db.js                     # Conexión a MongoDB
-│   └── env.config.js             # Variables de entorno
+│   ├── env.config.js             # Variables de entorno
+│   └── passport.config.js        # Estrategias 'register', 'login' y 'current'
 ├── controllers/                  # Manejo de solicitudes HTTP
 │   ├── events.controller.js
 │   ├── health.controller.js
@@ -77,8 +80,12 @@ src/
 │   └── users.dao.js
 ├── dependencies/                 # Composición de dependencias
 │   └── user.dependency.js
+├── dto/                          # Objetos de transferencia (sanean la salida)
+│   ├── UserDTO.js
+│   └── CurrentUserDTO.js
 ├── middlewares/                  # Middlewares personalizados
-│   └── auth.middleware.js        # Verificación de JWT (ruta protegida)
+│   ├── auth.middleware.js        # Envoltorio de passport.authenticate
+│   └── validate.middleware.js    # Validación de body con Zod
 ├── models/                       # Modelos de datos
 │   ├── event.model.js
 │   └── user.model.js
@@ -88,10 +95,14 @@ src/
 │   ├── events.router.js
 │   ├── health.router.js
 │   └── sessions.router.js
+├── schemas/                      # Esquemas de validación Zod
+│   ├── user.schema.js
+│   └── session.schema.js
 ├── services/                     # Lógica de negocio
-│   └── sessions.service.js
+│   └── user.service.js
 └── utils/                        # Funciones auxiliares
     ├── AppError.js               # Error con código de status HTTP
+    ├── cookieExtractor.js        # Extrae el JWT de la cookie
     ├── hash.js                   # Hash y comparación de contraseñas (bcrypt)
     └── jwt.js                    # Firmar y verificar tokens JWT
 ```
@@ -106,6 +117,20 @@ src/
 | `POST` | `/api/sessions/login`    | Inicio de sesión (setea cookie `currentUser`) |
 | `GET`  | `/api/sessions/current`  | Usuario autenticado (ruta protegida)        |
 | `POST` | `/api/sessions/logout`   | Cierre de sesión (borra la cookie)          |
+
+## Autenticación con Passport
+
+La autenticación está centralizada en `src/config/passport.config.js`, que define tres estrategias:
+
+| Estrategia | Tipo              | Responsabilidad                                                                 |
+| ---------- | ----------------- | ------------------------------------------------------------------------------- |
+| `register` | `passport-local`  | Verifica la unicidad del email, hashea la contraseña y crea el usuario con rol `user`. |
+| `login`    | `passport-local`  | Busca el usuario y valida sus credenciales.                                     |
+| `current`  | `passport-jwt`    | Lee y valida el JWT desde la cookie y deja el usuario en `req.user`.            |
+
+La validación de forma del body (presencia de campos, formatos) se hace **antes** de Passport, con **Zod** (`validateBody`). Passport se encarga solo de la lógica de negocio.
+
+> El sistema queda **preparado para providers externos** (Google, GitHub, etc.): agregar un nuevo provider solo requiere definir una estrategia más en `passport.config.js`, sin tocar `app.js` ni las rutas.
 
 ## Registro de usuarios
 
@@ -161,7 +186,7 @@ El email va en mayúsculas y con un espacio al final a propósito: el servidor l
 **`409 Conflict`** — email ya registrado:
 
 ```json
-{ "status": "error", "message": "El email ya está registrado" }
+{ "status": "error", "message": "Ya existe un usuario registrado con ese mail" }
 ```
 
 > La contraseña se guarda hasheada con `bcrypt` y **nunca** se devuelve en la respuesta.
@@ -217,7 +242,7 @@ Requiere la cookie `currentUser` con un JWT válido (seteada en el login).
 **`401 Unauthorized`** — sin cookie o con token inválido/expirado:
 
 ```json
-{ "status": "error", "message": "No autenticado" }
+{ "status": "error", "message": "No auth token" }
 ```
 
 ## Cierre de sesión
@@ -236,7 +261,13 @@ Elimina la cookie `currentUser`.
 
 ## Evidencia
 
-### Registro
+### Flujo completo de autenticación
+
+Registro → login → `/current` (200) → logout → `/current` (401):
+
+![Flujo completo: register, login, current, logout](screenshots/auth-path.png)
+
+### Contraseña y seguridad
 
 Contraseña hasheada en MongoDB (no en texto plano):
 
@@ -245,21 +276,3 @@ Contraseña hasheada en MongoDB (no en texto plano):
 Respuesta del endpoint sin el campo `password`:
 
 ![Respuesta del registro sin password](screenshots/response_register.png)
-
-### Autenticación
-
-Login exitoso — respuesta `200` con la cookie `currentUser` HttpOnly:
-
-![Login exitoso con cookie](screenshots/login_success.jpeg)
-
-`/current` enviando la cookie en el request:
-
-![Request a /current con la cookie](screenshots/current_cookie.jpeg)
-
-`/current` con cookie — respuesta `200`:
-
-![Respuesta 200 de /current](screenshots/current_body.jpeg)
-
-`/current` sin cookie — respuesta `401`:
-
-![Respuesta 401 de /current sin cookie](screenshots/current_401.jpeg)
